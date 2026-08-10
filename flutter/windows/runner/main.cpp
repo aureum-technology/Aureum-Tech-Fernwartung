@@ -80,7 +80,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
         command_line_arguments.end());
   }
 
-  std::wstring app_name = L"Aureum Technology GmbH Fernwartung";
+  // Fallback only; overwritten below by get_rustdesk_app_name() from the Rust side,
+  // which returns common::OWN_APP_NAME. Keep both strings in sync.
+  std::wstring app_name = L"Aureum Tech Fernwartung";
   FUNC_RUSTDESK_GET_APP_NAME get_rustdesk_app_name = (FUNC_RUSTDESK_GET_APP_NAME)GetProcAddress(hInstance, "get_rustdesk_app_name");
   if (get_rustdesk_app_name) {
     wchar_t app_name_buffer[512] = {0};
