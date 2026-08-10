@@ -1,4 +1,12 @@
 fn main() {
+    // Both files live outside this package, so Cargo's default "rerun when any file
+    // in the package changed" heuristic does not cover them. Without these lines a
+    // cached target/ keeps the previously compiled resource, and a new res/icon.ico
+    // never reaches the packer executable.
+    println!("cargo:rerun-if-changed=../../res/icon.ico");
+    println!("cargo:rerun-if-changed=../../res/manifest.xml");
+    println!("cargo:rerun-if-changed=build.rs");
+
     #[cfg(windows)]
     {
         use std::io::Write;
