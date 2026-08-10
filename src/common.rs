@@ -2132,7 +2132,19 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
     ThrottledInterval::new(i)
 }
 
+/// Name of this fork, shown in window titles, the tray, install paths and the service.
+/// Setting it also makes `is_custom_client()` return true, which is what keeps this
+/// build from offering upstream RustDesk releases to our customers.
+pub const OWN_APP_NAME: &str = "Aureum Tech Fernwartung";
+
+/// Applies our branding before any signed `custom.txt` is read, so a future
+/// RustDesk Pro custom client config still takes precedence over this default.
+pub fn apply_own_branding() {
+    *config::APP_NAME.write().unwrap() = OWN_APP_NAME.to_owned();
+}
+
 pub fn load_custom_client() {
+    apply_own_branding();
     #[cfg(debug_assertions)]
     if let Ok(data) = std::fs::read_to_string("./custom.txt") {
         read_custom_client(data.trim());

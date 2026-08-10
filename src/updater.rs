@@ -173,6 +173,13 @@ fn start_auto_update_check_(rx_msg: Receiver<UpdateMsg>) {
 }
 
 fn check_update(manually: bool) -> ResultType<()> {
+    // Unlike common::check_software_update(), this path calls do_check_software_update()
+    // directly, so it needs its own guard. Without it our client would query
+    // api.rustdesk.com and offer customers the upstream release, replacing this build.
+    if crate::is_custom_client() {
+        log::info!("Custom client detected, skipping stock update check.");
+        return Ok(());
+    }
     // On macOS, auto-update is handled by check_update_as_root() in the service process.
     // The shared check_update() path is only used for manual update checks from the GUI.
     #[cfg(target_os = "macos")]
