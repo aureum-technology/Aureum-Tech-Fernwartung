@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 """Rendert die Aureum-Bildmarke in alle Icon-Formate des Projekts.
 
-Quelle der Geometrie ist flutter/assets/icon.svg. Bestehende Dateien werden in
-ihrer jeweils vorhandenen Kantenlaenge neu erzeugt, damit Layouts und
-Plattform-Manifeste unveraendert bleiben.
+Geometrie und Farben stammen aus dem Markenordner (aureum-web2/brand), Variante
+"Profilbild dunkel": rundes Motiv in Hellgrau/Gold auf dunkler Vollflaeche.
+Die Vollflaeche ist Absicht -- die fruehere transparente Fassung in #0D141F war
+auf dunkler Taskleiste praktisch unsichtbar.
+
+Ausnahme sind Icons, die das Betriebssystem nur als Alphamaske auswertet
+(macOS-Tray, Android-Statusleiste) und der Vordergrund des adaptiven
+Android-Icons. Die brauchen die transparente Marke, sonst waere die Maske ein
+ausgefuelltes Quadrat.
 
     python res/gen_icon_aureum.py
 
-Benoetigt Pillow.
+Benoetigt Pillow. Bestehende Dateien werden in ihrer vorhandenen Kantenlaenge
+neu erzeugt, damit Layouts und Plattform-Manifeste unveraendert bleiben.
 """
 
 import os
@@ -16,49 +23,51 @@ from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Aus flutter/assets/icon.svg, viewBox 0 0 64 64
-DARK = (0x0D, 0x14, 0x1F, 255)
+# aureum-profilbild-dunkel.svg, viewBox 0 0 64 64
+BG_DUNKEL = (0x08, 0x0F, 0x1C, 255)
+RING_HELL = (0xF0, 0xF2, 0xF5, 255)
 GOLD = (0xC9, 0xA2, 0x27, 255)
+# Die Marke sitzt im Profilbild auf 86 %, damit zum Beschnittrand Luft bleibt.
+SCALE_KACHEL = 0.86
 VB = 64.0
-SS = 8  # Supersampling-Faktor
+SS = 8  # Supersampling
 
 
-def render(size, fg=None, pad=0.0):
-    """Zeichnet die Bildmarke als RGBA-Bild der Kantenlaenge `size`.
+def render(size, bg=None, ring=RING_HELL, dot=GOLD, scale=SCALE_KACHEL):
+    """Zeichnet die Marke zentriert als RGBA-Bild der Kantenlaenge `size`.
 
-    fg  - erzwingt eine einfarbige Variante (Tray, Android-Statusleiste)
-    pad - Randanteil je Seite, z. B. 0.20 fuer Androids adaptiven Vordergrund
+    bg    - Vollflaechenhintergrund, oder None fuer transparent
+    ring  - Farbe von Ring und Querstrichen
+    dot   - Fuellung des Kontaktpunkts
+    scale - Groesse der Marke relativ zur 64er-Flaeche
     """
     n = int(size * SS)
-    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    img = Image.new("RGBA", (n, n), bg if bg else (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 
-    inner = n * (1.0 - 2 * pad)
-    s = inner / VB           # Skalierung SVG-Einheit -> Pixel
-    off = (n - inner) / 2.0
+    u = n / VB          # eine SVG-Einheit in Pixeln
+    c = n / 2.0         # Mittelpunkt
+    stroke = max(1, round(3 * scale * u))
 
-    def px(v):
-        return off + v * s
+    def box(r):
+        # SVG legt den Strich mittig auf den Pfad, Pillow zeichnet ihn nach innen.
+        # Deshalb den Radius um eine halbe Strichbreite aufweiten, damit die
+        # Kontur denselben Ring belegt wie in der Markendatei.
+        rp = r * scale * u + stroke / 2.0
+        return [c - rp, c - rp, c + rp, c + rp]
 
-    stroke = max(1, round(3 * s))
-    outline = fg if fg else DARK
-    fill = fg if fg else GOLD
-
-    # Aeusserer Ring: cx=32 cy=32 r=25.5
-    d.ellipse([px(32 - 25.5), px(32 - 25.5), px(32 + 25.5), px(32 + 25.5)],
-              outline=outline, width=stroke)
-    # Die beiden Querstriche: M10 32 H24 und M40 32 H54
-    for x0, x1 in ((10, 24), (40, 54)):
-        d.line([px(x0), px(32), px(x1), px(32)], fill=outline, width=stroke)
-    # Innerer Kreis: r=9, gefuellt
-    d.ellipse([px(32 - 9), px(32 - 9), px(32 + 9), px(32 + 9)],
-              fill=fill, outline=outline, width=stroke)
+    # Aeusserer Ring (r=25.5)
+    d.ellipse(box(25.5), outline=ring, width=stroke)
+    # Querstriche: 10..24 und 40..54 bei y=32, also 22..8 Einheiten vom Zentrum
+    for a, b in ((-22, -8), (8, 22)):
+        d.line([c + a * scale * u, c, c + b * scale * u, c], fill=ring, width=stroke)
+    # Kontaktpunkt (r=9)
+    d.ellipse(box(9), fill=dot, outline=ring, width=stroke)
 
     return img.resize((int(size), int(size)), Image.LANCZOS)
 
 
 def existing_size(path, default):
-    """Kantenlaenge einer vorhandenen Datei, sonst `default`."""
     full = os.path.join(ROOT, path)
     if os.path.exists(full):
         try:
@@ -69,58 +78,60 @@ def existing_size(path, default):
     return default
 
 
-def write_png(path, size, fg=None, pad=0.0, flatten=None):
+def write_png(path, size, flatten=None, **kw):
     full = os.path.join(ROOT, path)
     os.makedirs(os.path.dirname(full), exist_ok=True)
-    img = render(size, fg=fg, pad=pad)
+    img = render(size, **kw)
     if flatten:
-        bg = Image.new("RGB", img.size, flatten)
-        bg.paste(img, mask=img.split()[3])
-        img = bg
+        base = Image.new("RGB", img.size, flatten)
+        base.paste(img, mask=img.split()[3])
+        img = base
     img.save(full)
     return path, f"{size}x{size}"
 
 
-def write_ico(path, sizes):
+def write_ico(path, sizes, **kw):
     full = os.path.join(ROOT, path)
     os.makedirs(os.path.dirname(full), exist_ok=True)
-    base = render(max(sizes))
-    base.save(full, format="ICO", sizes=[(s, s) for s in sizes])
+    render(max(sizes), **kw).save(full, format="ICO", sizes=[(s, s) for s in sizes])
     return path, ",".join(str(s) for s in sizes)
 
 
 def main():
+    kachel = dict(bg=BG_DUNKEL)                       # App-Icon: Vollflaeche
     done = []
 
     # --- Windows -----------------------------------------------------------
     # Taskleiste und Fenstersymbol (Runner.rc: IDI_APP_ICON)
     done.append(write_ico("flutter/windows/runner/resources/app_icon.ico",
-                          [16, 24, 32, 48, 64, 128, 256]))
-    # Tray, per include_bytes! in src/tray.rs eingebettet
-    done.append(write_ico("res/tray-icon.ico", [16, 20, 24, 32, 48]))
-    # Installer und Verknuepfungen
-    done.append(write_ico("res/icon.ico", [16, 32, 48, 64, 128, 256]))
-    # Von get_custom_icon() erwartet: data\flutter_assets\assets\icon.ico
-    done.append(write_ico("flutter/assets/icon.ico", [16, 32, 48, 64, 128, 256]))
+                          [16, 24, 32, 48, 64, 128, 256], **kachel))
+    # Tray. Vollflaeche mit Absicht: Windows faerbt Tray-Icons nicht um, eine
+    # transparente Marke waere je nach Hell-/Dunkelmodus unsichtbar.
+    done.append(write_ico("res/tray-icon.ico", [16, 20, 24, 32, 48], **kachel))
+    # Installer, Verknuepfung, Deinstallationseintrag
+    done.append(write_ico("res/icon.ico", [16, 32, 48, 64, 128, 256], **kachel))
+    # get_custom_icon() sucht data\flutter_assets\assets\icon.ico
+    done.append(write_ico("flutter/assets/icon.ico", [16, 32, 48, 64, 128, 256], **kachel))
 
     # --- Linux / allgemein -------------------------------------------------
-    for p, default in (("res/icon.png", 1024), ("res/32x32.png", 32),
-                       ("res/64x64.png", 64), ("res/128x128.png", 128),
-                       ("res/128x128@2x.png", 256)):
-        done.append(write_png(p, existing_size(p, default)))
+    for p, dflt in (("res/icon.png", 1024), ("res/32x32.png", 32),
+                    ("res/64x64.png", 64), ("res/128x128.png", 128),
+                    ("res/128x128@2x.png", 256)):
+        done.append(write_png(p, existing_size(p, dflt), **kachel))
 
     # --- macOS -------------------------------------------------------------
-    done.append(write_png("res/mac-icon.png", existing_size("res/mac-icon.png", 1024)))
-    # Tray-Vorlagen: macOS faerbt sie selbst ein, Form zaehlt
+    done.append(write_png("res/mac-icon.png", existing_size("res/mac-icon.png", 1024), **kachel))
+    # Tray-Vorlagen: macOS wertet nur die Alphamaske aus und faerbt selbst ein.
+    # Hier darf keine Vollflaeche hin, sonst ist die Maske ein Quadrat.
     done.append(write_png("res/mac-tray-dark-x2.png",
                           existing_size("res/mac-tray-dark-x2.png", 60),
-                          fg=(0, 0, 0, 255)))
+                          bg=None, ring=(0, 0, 0, 255), dot=(0, 0, 0, 255), scale=1.0))
     done.append(write_png("res/mac-tray-light-x2.png",
-                          existing_size("res/mac-tray-light-x2.png", 60),
-                          fg=(255, 255, 255, 255)))
-    icns = os.path.join(ROOT, "flutter/macos/Runner/AppIcon.icns")
+                          existing_size("res/mac-tray-light-x2.png", 48),
+                          bg=None, ring=(255, 255, 255, 255), dot=(255, 255, 255, 255), scale=1.0))
     try:
-        render(1024).save(icns, format="ICNS")
+        render(1024, **kachel).save(os.path.join(ROOT, "flutter/macos/Runner/AppIcon.icns"),
+                                    format="ICNS")
         done.append(("flutter/macos/Runner/AppIcon.icns", "icns"))
     except Exception as e:
         print(f"  ! AppIcon.icns nicht erzeugt: {e}", file=sys.stderr)
@@ -128,18 +139,23 @@ def main():
     # --- Android -----------------------------------------------------------
     for dens in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
         base = f"flutter/android/app/src/main/res/mipmap-{dens}"
+        # Alt-Icons vor API 26: Vollflaeche
         for name in ("ic_launcher.png", "ic_launcher_round.png"):
             p = f"{base}/{name}"
             if os.path.exists(os.path.join(ROOT, p)):
-                done.append(write_png(p, existing_size(p, 48)))
-        # Adaptives Icon: Motiv muss in der inneren Sicherheitszone bleiben
+                done.append(write_png(p, existing_size(p, 48), **kachel))
+        # Adaptives Icon: Hintergrund kommt aus ic_launcher_background.xml,
+        # der Vordergrund muss transparent bleiben und in der Sicherheitszone
+        # sitzen. Dient zugleich als monochrome-Ebene, daher zaehlt das Alpha.
         p = f"{base}/ic_launcher_foreground.png"
         if os.path.exists(os.path.join(ROOT, p)):
-            done.append(write_png(p, existing_size(p, 108), pad=0.22))
-        # Statusleiste: Android nutzt nur die Alphamaske
+            done.append(write_png(p, existing_size(p, 108), bg=None, scale=0.56))
+        # Statusleiste: Android nutzt ausschliesslich die Alphamaske
         p = f"{base}/ic_stat_logo.png"
         if os.path.exists(os.path.join(ROOT, p)):
-            done.append(write_png(p, existing_size(p, 24), fg=(255, 255, 255, 255)))
+            done.append(write_png(p, existing_size(p, 24), bg=None,
+                                  ring=(255, 255, 255, 255), dot=(255, 255, 255, 255),
+                                  scale=1.0))
 
     # --- iOS ---------------------------------------------------------------
     ios = "flutter/ios/Runner/Assets.xcassets/AppIcon.appiconset"
@@ -149,12 +165,13 @@ def main():
             if name.endswith(".png"):
                 p = f"{ios}/{name}"
                 # App-Store-Icons duerfen keinen Alphakanal haben
-                done.append(write_png(p, existing_size(p, 60), flatten=(255, 255, 255)))
+                done.append(write_png(p, existing_size(p, 60),
+                                      flatten=BG_DUNKEL[:3], **kachel))
 
     # --- Store-Metadaten ---------------------------------------------------
     p = "fastlane/metadata/android/en-US/images/icon.png"
     if os.path.exists(os.path.join(ROOT, p)):
-        done.append(write_png(p, existing_size(p, 512)))
+        done.append(write_png(p, existing_size(p, 512), **kachel))
 
     for path, info in done:
         print(f"  {path}  [{info}]")
