@@ -1,5 +1,5 @@
 [Desktop Entry]
-Name=Aureum Tech Fernwartung
+Name=Aureum-Fernwartung
 GenericName=Fernwartung
 Comment=Fernwartung und Remote Desktop
 Exec=rustdesk %u

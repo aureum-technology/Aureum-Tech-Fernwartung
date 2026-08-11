@@ -2135,7 +2135,12 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
 /// Name of this fork, shown in window titles, the tray, install paths and the service.
 /// Setting it also makes `is_custom_client()` return true, which is what keeps this
 /// build from offering upstream RustDesk releases to our customers.
-pub const OWN_APP_NAME: &str = "Aureum Tech Fernwartung";
+///
+/// Must match `[a-zA-Z0-9-]+`. `validate_install_app_name()` in platform/windows.rs
+/// rejects anything else and the installer aborts silently. The name is also passed
+/// unquoted to `sc create` / `sc delete`, so a space would split it into two tokens
+/// and break the unattended service. Hyphens instead of spaces on both counts.
+pub const OWN_APP_NAME: &str = "Aureum-Fernwartung";
 
 /// Applies our branding before any signed `custom.txt` is read, so a future
 /// RustDesk Pro custom client config still takes precedence over this default.
