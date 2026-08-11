@@ -421,8 +421,13 @@ jobs:
   build-for-windows-sciter:
     name: ${{ matrix.job.target }} (${{ matrix.job.os }})
     runs-on: ${{ matrix.job.os }}
-    # Temporarily disable this action due to additional test is needed.
-    # if: false
+    # Abgeschaltet: Dieser Job durchlaeuft den Schritt "Aureum-Server einbacken" nicht
+    # (der steht nur im Flutter-Job), kompiliert also gegen rs-ny.rustdesk.com und den
+    # Original-Schluessel. Ueber libs/portable/Cargo.toml und apply_own_branding() traegt
+    # das Ergebnis trotzdem unseren Namen und unser Symbol und landet unter demselben Tag
+    # neben der echten Datei -- ein Kunde koennte die falsche greifen.
+    # Wieder einschalten erst, wenn der Einback-Schritt auch hier haengt.
+    if: false
     strategy:
       fail-fast: false
       matrix:
