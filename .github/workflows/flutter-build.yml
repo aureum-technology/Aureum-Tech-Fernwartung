@@ -698,8 +698,8 @@ jobs:
     name: ${{ matrix.job.target }} (${{ matrix.job.os }})
     needs: [validate-update-metadata-keys]
     runs-on: ${{ matrix.job.os }}
-    # Abgeschaltet: Dieser Job durchlaeuft den Schritt "Aureum-Server einbacken" nicht
-    # (der steht nur im Flutter-Job), kompiliert also gegen rs-ny.rustdesk.com und den
+    # Abgeschaltet: Dieser Job durchlaeuft den Schritt "Aureum-Server einbacken" nicht,
+    # kompiliert also gegen rs-ny.rustdesk.com und den
     # Original-Schluessel. Ueber libs/portable/Cargo.toml und apply_own_branding() traegt
     # das Ergebnis trotzdem unseren Namen und unser Symbol und landet unter demselben Tag
     # neben der echten Datei -- ein Kunde koennte die falsche greifen.
@@ -958,6 +958,10 @@ jobs:
           persist-credentials: false
           submodules: recursive
 
+      - name: Aureum-Server einbacken
+        shell: bash
+        run: python3 aureum/einbacken.py
+
       - name: Install flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
@@ -1087,6 +1091,10 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
+
+      - name: Aureum-Server einbacken
+        shell: bash
+        run: python3 aureum/einbacken.py
 
       - name: Import the codesign cert
         if: env.MACOS_P12_BASE64 != null
@@ -1669,6 +1677,10 @@ jobs:
           persist-credentials: false
           submodules: recursive
 
+      - name: Aureum-Server einbacken
+        shell: bash
+        run: python3 aureum/einbacken.py
+
       - name: Check JNI natives are in ffi.FFI
         # Custom clients rename com.carriez.flutter_hbb; only ffi.FFI keeps its name.
         shell: bash
@@ -2145,6 +2157,10 @@ jobs:
           persist-credentials: false
           submodules: recursive
 
+      - name: Aureum-Server einbacken
+        shell: bash
+        run: python3 aureum/einbacken.py
+
       - name: Set Swap Space
         uses: pierotofy/set-swap-space@49819abfb41bd9b44fb781159c033dba90353a7c # v1.0
         with:
@@ -2606,6 +2622,10 @@ jobs:
           persist-credentials: false
           submodules: recursive
 
+      - name: Aureum-Server einbacken
+        shell: bash
+        run: python3 aureum/einbacken.py
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
         with:
@@ -2913,6 +2933,10 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
+
+      - name: Aureum-Server einbacken
+        shell: bash
+        run: python3 aureum/einbacken.py
 
       - name: Modify vcpkg.json for armv7
         if: matrix.job.vcpkg-triplet == 'arm-linux'
